@@ -5,12 +5,12 @@ import {
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
-} from '../controllers/notificationController.js';
-import { requireWorkspaceMember } from '../middleware/authMiddleware.js';
+} from '../controllers/supabaseNotificationController.js';
+import { requireSupabaseWorkspaceMember } from '../middleware/authMiddleware.js';
 
 const router = Router({ mergeParams: true });
 
-router.use(requireWorkspaceMember);
+router.use(requireSupabaseWorkspaceMember);
 
 router.get('/unread-count', getUnreadNotificationCount);
 router.patch('/read-all', markAllNotificationsRead);

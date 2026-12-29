@@ -20,6 +20,26 @@ export const errorHandler = (err, req, res, next) => {
   } else if (err.name === 'CastError') {
     statusCode = 400;
     message = 'Invalid identifier format.';
+  } else if (err.code === '23505') {
+    // PostgreSQL unique_violation
+    statusCode = 409;
+    message = 'A record with this unique value already exists.';
+  } else if (err.code === '23503') {
+    // PostgreSQL foreign_key_violation
+    statusCode = 400;
+    message = 'Referenced record does not exist or violates workspace constraints.';
+  } else if (err.code === '23514' || err.code === '22P02') {
+    // PostgreSQL check_violation / invalid_text_representation (e.g. malformed UUID/enum)
+    statusCode = 400;
+    message = err.code === '22P02' ? 'Invalid identifier or value format.' : 'Input failed validation constraints.';
+  } else if (err.code === '42501') {
+    // PostgreSQL insufficient_privilege (including RLS denial)
+    statusCode = 403;
+    message = 'You do not have permission to perform this action.';
+  } else if (err.code === 'P0001') {
+    // PostgreSQL custom RAISE EXCEPTION from TaskFlow triggers
+    const isPermissionError = /only (workspace admin|the current workspace owner)/i.test(message);
+    statusCode = isPermissionError ? 403 : 400;
   }
 
   // Never leak stack traces or internal errors in production

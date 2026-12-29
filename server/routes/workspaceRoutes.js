@@ -8,10 +8,10 @@ import {
   removeMemberFromWorkspace,
   updateMemberRole,
   updateWorkspace,
-} from '../controllers/workspaceController.js';
+} from '../controllers/supabaseWorkspaceController.js';
 import {
-  protect,
-  requireWorkspaceMember,
+  protectSupabase,
+  requireSupabaseWorkspaceMember,
   requireWorkspaceRole,
 } from '../middleware/authMiddleware.js';
 import projectRoutes from './projectRoutes.js';
@@ -21,46 +21,53 @@ import analyticsRoutes from './analyticsRoutes.js';
 
 const router = Router();
 
-// Every workspace endpoint requires authentication
-router.use(protect);
+// Phase B: Workspace & team endpoints migrated to Supabase Auth + RLS
+router.get('/', protectSupabase, listMyWorkspaces);
+router.post('/', protectSupabase, createWorkspace);
 
-router.get('/', listMyWorkspaces);
-router.post('/', createWorkspace);
-
-// Tenant-isolated routes (membership verified server-side on every call)
-router.get('/:workspaceId', requireWorkspaceMember, getWorkspaceById);
+router.get('/:workspaceId', protectSupabase, requireSupabaseWorkspaceMember, getWorkspaceById);
 router.patch(
   '/:workspaceId',
-  requireWorkspaceMember,
+  protectSupabase,
+  requireSupabaseWorkspaceMember,
   requireWorkspaceRole('ADMIN'),
   updateWorkspace
 );
 
-// Team / membership management
-router.get('/:workspaceId/members', requireWorkspaceMember, listWorkspaceMembers);
+router.get(
+  '/:workspaceId/members',
+  protectSupabase,
+  requireSupabaseWorkspaceMember,
+  listWorkspaceMembers
+);
 router.post(
   '/:workspaceId/invite',
-  requireWorkspaceMember,
+  protectSupabase,
+  requireSupabaseWorkspaceMember,
   requireWorkspaceRole('ADMIN'),
   inviteUserToWorkspace
 );
 router.patch(
   '/:workspaceId/members/:memberId/role',
-  requireWorkspaceMember,
+  protectSupabase,
+  requireSupabaseWorkspaceMember,
   requireWorkspaceRole('ADMIN'),
   updateMemberRole
 );
 router.delete(
   '/:workspaceId/members/:memberId',
-  requireWorkspaceMember,
+  protectSupabase,
+  requireSupabaseWorkspaceMember,
   requireWorkspaceRole('ADMIN'),
   removeMemberFromWorkspace
 );
 
-// Scoped modules
-router.use('/:workspaceId/projects', projectRoutes);
-router.use('/:workspaceId/tasks', taskRoutes);
-router.use('/:workspaceId/notifications', notificationRoutes);
-router.use('/:workspaceId', analyticsRoutes);
+// Phase C: Projects, Tasks & Subtasks migrated to Supabase Auth + RLS
+router.use('/:workspaceId/projects', protectSupabase, projectRoutes);
+router.use('/:workspaceId/tasks', protectSupabase, taskRoutes);
+
+// Phase D: Notifications, Dashboard & Reports migrated to Supabase Auth + RLS
+router.use('/:workspaceId/notifications', protectSupabase, notificationRoutes);
+router.use('/:workspaceId', protectSupabase, analyticsRoutes);
 
 export default router;

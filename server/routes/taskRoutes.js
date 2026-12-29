@@ -10,13 +10,16 @@ import {
   updateSubtask,
   updateTask,
   updateTaskStatus,
-} from '../controllers/taskController.js';
-import { requireWorkspaceMember, requireWorkspaceRole } from '../middleware/authMiddleware.js';
+} from '../controllers/supabaseTaskController.js';
+import {
+  requireSupabaseWorkspaceMember,
+  requireWorkspaceRole,
+} from '../middleware/authMiddleware.js';
 
 const router = Router({ mergeParams: true });
 
-// Every task endpoint verifies live workspace membership server-side
-router.use(requireWorkspaceMember);
+// Every task endpoint verifies live workspace membership server-side via Supabase RLS
+router.use(requireSupabaseWorkspaceMember);
 
 // Static route MUST precede /:taskId
 router.get('/mine', listMyTasks);

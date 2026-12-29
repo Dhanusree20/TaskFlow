@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function isValidEmail(email) {
   return typeof email === 'string' && EMAIL_REGEX.test(email.trim());
@@ -13,6 +14,10 @@ export function normalizeEmail(email) {
 
 export function isValidObjectId(id) {
   return typeof id === 'string' && mongoose.Types.ObjectId.isValid(id);
+}
+
+export function isValidUuid(id) {
+  return typeof id === 'string' && UUID_REGEX.test(id.trim());
 }
 
 export function createWorkspaceSlug(name = 'workspace') {

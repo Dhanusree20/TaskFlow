@@ -33,7 +33,13 @@ export default function LoginPage() {
       await login({ email: email.trim(), password });
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to sign in. Please try again.');
+      const message =
+        err.response?.data?.message || err.message || 'Unable to sign in. Please try again.';
+      setError(
+        /email not confirmed/i.test(message)
+          ? 'Please confirm your email address using the verification link sent to your inbox before signing in.'
+          : message
+      );
     } finally {
       setSubmitting(false);
     }

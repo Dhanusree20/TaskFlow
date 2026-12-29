@@ -5,13 +5,16 @@ import {
   getProjectById,
   listProjects,
   updateProject,
-} from '../controllers/projectController.js';
-import { requireWorkspaceMember, requireWorkspaceRole } from '../middleware/authMiddleware.js';
+} from '../controllers/supabaseProjectController.js';
+import {
+  requireSupabaseWorkspaceMember,
+  requireWorkspaceRole,
+} from '../middleware/authMiddleware.js';
 
 const router = Router({ mergeParams: true });
 
-// All project endpoints verify live workspace membership server-side
-router.use(requireWorkspaceMember);
+// All project endpoints verify live workspace membership server-side via Supabase RLS
+router.use(requireSupabaseWorkspaceMember);
 
 router.get('/', listProjects);
 router.get('/:projectId', getProjectById);

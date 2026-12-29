@@ -6,6 +6,7 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import dotenv from 'dotenv';
 import connectDB, { getDatabaseStatus } from './config/db.js';
+import { checkSupabaseHealth } from './config/supabase.js';
 import healthRoutes from './routes/healthRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import workspaceRoutes from './routes/workspaceRoutes.js';
@@ -66,11 +67,21 @@ app.use(errorHandler);
 
 const startServer = async () => {
   await connectDB();
+  const supabaseStatus = await checkSupabaseHealth();
 
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(
-      `[TaskFlow Server] Running in ${process.env.NODE_ENV || 'development'} mode on http://localhost:${PORT} (database: ${getDatabaseStatus()})`
+      `[TaskFlow Server] Running in ${process.env.NODE_ENV || 'development'} mode on http://localhost:${PORT} (mongodb: ${getDatabaseStatus()}, supabase: ${supabaseStatus})`
     );
+  });
+
+  server.on('error', (error) => {
+    if (error.code === 'EADDRINUSE') {
+      console.error(`[TaskFlow Server] Port ${PORT} is already in use. Exiting duplicate instance.`);
+      process.exit(1);
+    }
+    console.error(`[TaskFlow Server] Startup error: ${error.message}`);
+    process.exit(1);
   });
 };
 

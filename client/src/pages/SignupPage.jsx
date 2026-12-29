@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { Layers, User, Mail, Lock, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
+import { Layers, User, Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function SignupPage() {
@@ -14,6 +14,7 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [confirmationEmail, setConfirmationEmail] = useState('');
 
   if (!loading && isAuthenticated) {
     return <Navigate to="/dashboard" replace />;
@@ -41,11 +42,18 @@ export default function SignupPage() {
     }
 
     setSubmitting(true);
+    setConfirmationEmail('');
     try {
-      await signup({ name: name.trim(), email: email.trim(), password });
+      const result = await signup({ name: name.trim(), email: email.trim(), password });
+      if (result?.requiresEmailConfirmation) {
+        setConfirmationEmail(result.email || email.trim());
+        setPassword('');
+        setConfirmPassword('');
+        return;
+      }
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to create your account. Please try again.');
+      setError(err.response?.data?.message || err.message || 'Unable to create your account. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -67,6 +75,22 @@ export default function SignupPage() {
         </div>
 
         <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 sm:p-8 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          {confirmationEmail && (
+            <div
+              role="status"
+              className="mb-5 flex items-start gap-2.5 rounded-lg bg-emerald-50 border border-emerald-200 px-3.5 py-3 text-sm text-[#16A34A]"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-medium">Verification email sent</p>
+                <p className="mt-0.5 text-xs text-emerald-700 leading-relaxed">
+                  Please check <strong>{confirmationEmail}</strong> and confirm your email address
+                  before signing in to TaskFlow.
+                </p>
+              </div>
+            </div>
+          )}
+
           {error && (
             <div
               role="alert"

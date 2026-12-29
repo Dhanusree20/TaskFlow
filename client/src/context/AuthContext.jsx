@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import api from '../services/api.js';
+import { supabase } from '../lib/supabase.js';
 
 const AuthContext = createContext(null);
 
@@ -24,38 +25,137 @@ export function AuthProvider({ children }) {
     setActiveAuthWorkspaceId(null);
   }, []);
 
-  const refreshAuth = useCallback(async () => {
-    try {
-      const { data } = await api.get('/auth/me');
-      applySession(data.user, data.workspaces || []);
-      return data;
-    } catch {
-      clearSession();
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }, [applySession, clearSession]);
+  const refreshAuth = useCallback(
+    async (explicitSession = undefined) => {
+      if (!supabase) {
+        clearSession();
+        setLoading(false);
+        return null;
+      }
+
+      try {
+        let session = explicitSession;
+        if (session === undefined) {
+          const { data } = await supabase.auth.getSession();
+          session = data?.session || null;
+        }
+
+        if (!session?.access_token) {
+          clearSession();
+          return null;
+        }
+
+        const { data } = await api.get('/auth/me', {
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+          },
+        });
+        applySession(data.user, data.workspaces || []);
+        return data;
+      } catch (err) {
+        if (err.response?.status === 401) {
+          await supabase.auth.signOut().catch(() => {});
+        }
+        clearSession();
+        return null;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [applySession, clearSession]
+  );
 
   useEffect(() => {
+    let active = true;
+
     refreshAuth();
-  }, [refreshAuth]);
+
+    if (!supabase) {
+      return undefined;
+    }
+
+    const { data: subscriptionData } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+
+      if (event === 'SIGNED_OUT' || !session?.access_token) {
+        clearSession();
+        setLoading(false);
+        return;
+      }
+
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+        refreshAuth(session);
+      }
+    });
+
+    return () => {
+      active = false;
+      subscriptionData?.subscription?.unsubscribe();
+    };
+  }, [refreshAuth, clearSession]);
 
   const signup = async ({ name, email, password }) => {
-    const { data } = await api.post('/auth/signup', { name, email, password });
-    applySession(data.user, data.workspaces || []);
-    return data;
+    if (!supabase) {
+      throw new Error('Supabase authentication is not configured in client environment variables.');
+    }
+
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { name },
+        emailRedirectTo: `${window.location.origin}/login`,
+      },
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    // Email confirmation enabled: Supabase returns user without an active session.
+    // Do not authenticate or navigate to protected routes until confirmed.
+    if (!data?.session) {
+      clearSession();
+      return {
+        requiresEmailConfirmation: true,
+        email,
+      };
+    }
+
+    const hydrated = await refreshAuth(data.session);
+    return {
+      requiresEmailConfirmation: false,
+      ...hydrated,
+    };
   };
 
   const login = async ({ email, password }) => {
-    const { data } = await api.post('/auth/login', { email, password });
-    applySession(data.user, data.workspaces || []);
-    return data;
+    if (!supabase) {
+      throw new Error('Supabase authentication is not configured in client environment variables.');
+    }
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    const hydrated = await refreshAuth(data.session);
+    if (!hydrated) {
+      throw new Error('Signed in, but failed to load your TaskFlow profile.');
+    }
+    return hydrated;
   };
 
   const logout = async () => {
     try {
-      await api.post('/auth/logout');
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
+      await api.post('/auth/logout').catch(() => {});
     } finally {
       clearSession();
     }

@@ -81,7 +81,7 @@ export default function ReportsPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-[#1E293B]">Reports</h1>
         <p className="mt-1 text-sm text-[#64748B]">
-          Live analytics aggregated from MongoDB records for{' '}
+          Live analytics aggregated from PostgreSQL records for{' '}
           {activeAuthWorkspace?.name || 'your workspace'}.
         </p>
       </div>

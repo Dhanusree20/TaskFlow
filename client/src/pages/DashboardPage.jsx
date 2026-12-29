@@ -26,6 +26,13 @@ import TaskItem from '../components/TaskItem.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { formatShortDate } from '../utils/formatters.js';
 
+function getLocalGreeting() {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) return 'Good morning';
+  if (hour >= 12 && hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 export default function DashboardPage() {
   const { user, activeAuthWorkspace } = useAuth();
   const workspaceId = activeAuthWorkspace?.id;
@@ -68,6 +75,7 @@ export default function DashboardPage() {
   };
 
   const firstName = user?.name?.split(/\s+/)[0] || '';
+  const greeting = getLocalGreeting();
   const stats = data?.stats || {
     totalProjects: 0,
     activeProjects: 0,
@@ -85,7 +93,7 @@ export default function DashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#1E293B]">
-            Good morning{firstName ? `, ${firstName}` : ''}! Welcome back.
+            {greeting}{firstName ? `, ${firstName}` : ''}! Welcome back.
           </h1>
           <p className="mt-1 text-sm text-[#64748B]">
             Here&apos;s what&apos;s happening in{' '}

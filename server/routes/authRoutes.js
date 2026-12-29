@@ -2,20 +2,32 @@ import { Router } from 'express';
 import {
   changePassword,
   getMe,
-  login,
   logout,
-  signup,
   updateProfile,
-} from '../controllers/authController.js';
-import { protect } from '../middleware/authMiddleware.js';
+} from '../controllers/supabaseAuthController.js';
+import { protectSupabase } from '../middleware/authMiddleware.js';
 
 const router = Router();
 
-router.post('/signup', signup);
-router.post('/login', login);
+// Active authentication flow uses Supabase Auth + Bearer token verification.
+// Legacy MongoDB authController.js remains intact on disk as fallback.
+router.post('/signup', (_req, res) => {
+  res.status(410).json({
+    status: 'error',
+    message: 'Signup is handled directly via Supabase Auth.',
+  });
+});
+
+router.post('/login', (_req, res) => {
+  res.status(410).json({
+    status: 'error',
+    message: 'Login is handled directly via Supabase Auth.',
+  });
+});
+
 router.post('/logout', logout);
-router.get('/me', protect, getMe);
-router.patch('/profile', protect, updateProfile);
-router.patch('/password', protect, changePassword);
+router.get('/me', protectSupabase, getMe);
+router.patch('/profile', protectSupabase, updateProfile);
+router.patch('/password', protectSupabase, changePassword);
 
 export default router;

@@ -64,7 +64,7 @@ export default function TopNavbar() {
           </div>
         )}
 
-        <NotificationDropdown />
+        <NotificationDropdown key={activeAuthWorkspace?.id || 'no-workspace'} />
         <span className="h-6 w-px bg-[#E2E8F0] hidden sm:block" aria-hidden="true" />
         <ProfileDropdown />
       </div>

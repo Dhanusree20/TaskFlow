@@ -14,10 +14,12 @@ import {
   PanelLeftOpen,
   ChevronsUpDown,
   Check,
+  Plus,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useWorkspace } from '../context/WorkspaceContext.jsx';
+import CreateWorkspaceModal from './CreateWorkspaceModal.jsx';
 import { cn } from '../utils/formatters.js';
 
 export const NAV_ITEMS = [
@@ -38,7 +40,7 @@ function getInitials(name = 'WS') {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
-function SidebarContent({ collapsed = false, onNavigate, isMobile = false }) {
+function SidebarContent({ collapsed = false, onNavigate, isMobile = false, onOpenCreateWorkspace }) {
   const { workspaces, activeAuthWorkspace, switchAuthWorkspace } = useAuth();
   const { toggleSidebar, setMobileMenuOpen } = useWorkspace();
 
@@ -49,8 +51,15 @@ function SidebarContent({ collapsed = false, onNavigate, isMobile = false }) {
     const handleOutside = (e) => {
       if (wsRef.current && !wsRef.current.contains(e.target)) setWsOpen(false);
     };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setWsOpen(false);
+    };
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
   }, []);
 
   const currentWsName = activeAuthWorkspace?.name || 'Workspace';
@@ -159,35 +168,52 @@ function SidebarContent({ collapsed = false, onNavigate, isMobile = false }) {
             <p className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
               Your Workspaces
             </p>
-            {workspaces.map((ws) => {
-              const isSelected = ws.id === activeAuthWorkspace?.id;
-              return (
-                <button
-                  key={ws.id}
-                  type="button"
-                  onClick={() => {
-                    switchAuthWorkspace(ws.id);
-                    setWsOpen(false);
-                  }}
-                  className={cn(
-                    'w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors',
-                    isSelected ? 'bg-indigo-50 text-[#6366F1]' : 'hover:bg-slate-50 text-[#1E293B]'
-                  )}
-                >
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[11px] font-bold text-white bg-[#6366F1] shrink-0">
-                    {getInitials(ws.name)}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium truncate">{ws.name}</p>
-                    <p className="text-[11px] text-[#64748B] truncate">
-                      {ws.role}
-                      {ws.isPersonal ? ' · Personal' : ''}
-                    </p>
-                  </div>
-                  {isSelected && <Check className="h-4 w-4 text-[#6366F1] shrink-0" />}
-                </button>
-              );
-            })}
+            <div className="max-h-60 overflow-y-auto space-y-0.5">
+              {workspaces.map((ws) => {
+                const isSelected = ws.id === activeAuthWorkspace?.id;
+                return (
+                  <button
+                    key={ws.id}
+                    type="button"
+                    onClick={() => {
+                      switchAuthWorkspace(ws.id);
+                      setWsOpen(false);
+                      onNavigate?.();
+                    }}
+                    className={cn(
+                      'w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors',
+                      isSelected ? 'bg-indigo-50 text-[#6366F1]' : 'hover:bg-slate-50 text-[#1E293B]'
+                    )}
+                  >
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[11px] font-bold text-white bg-[#6366F1] shrink-0">
+                      {getInitials(ws.name)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium truncate">{ws.name}</p>
+                      <p className="text-[11px] text-[#64748B] truncate">
+                        {ws.role}
+                        {ws.isPersonal ? ' · Personal' : ''}
+                      </p>
+                    </div>
+                    {isSelected && <Check className="h-4 w-4 text-[#6366F1] shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="my-1.5 border-t border-[#E2E8F0]" />
+            <button
+              type="button"
+              onClick={() => {
+                setWsOpen(false);
+                onOpenCreateWorkspace?.();
+              }}
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-sm font-medium text-[#6366F1] hover:bg-indigo-50 transition-colors"
+            >
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-dashed border-[#6366F1]/50 bg-indigo-50/60 shrink-0">
+                <Plus className="h-4 w-4" />
+              </span>
+              <span className="truncate">Create New Workspace</span>
+            </button>
           </div>
         )}
       </div>
@@ -252,7 +278,14 @@ function SidebarContent({ collapsed = false, onNavigate, isMobile = false }) {
 }
 
 export default function Sidebar() {
+  const { createWorkspace } = useAuth();
   const { sidebarCollapsed, mobileMenuOpen, setMobileMenuOpen } = useWorkspace();
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+
+  const handleOpenCreateWorkspace = () => {
+    setMobileMenuOpen(false);
+    setCreateModalOpen(true);
+  };
 
   return (
     <>
@@ -262,7 +295,10 @@ export default function Sidebar() {
           sidebarCollapsed ? 'w-[72px]' : 'w-64'
         )}
       >
-        <SidebarContent collapsed={sidebarCollapsed} />
+        <SidebarContent
+          collapsed={sidebarCollapsed}
+          onOpenCreateWorkspace={handleOpenCreateWorkspace}
+        />
       </aside>
 
       {mobileMenuOpen && (
@@ -277,10 +313,17 @@ export default function Sidebar() {
               collapsed={false}
               isMobile
               onNavigate={() => setMobileMenuOpen(false)}
+              onOpenCreateWorkspace={handleOpenCreateWorkspace}
             />
           </aside>
         </div>
       )}
+
+      <CreateWorkspaceModal
+        open={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        onCreate={createWorkspace}
+      />
     </>
   );
 }

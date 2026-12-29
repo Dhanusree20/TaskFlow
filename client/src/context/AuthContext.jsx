@@ -1,8 +1,33 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import api from '../services/api.js';
+import { workspaceService } from '../services/workspaceService.js';
 import { supabase } from '../lib/supabase.js';
 
 const AuthContext = createContext(null);
+
+function getWorkspaceStorageKey(userId) {
+  return userId ? `taskflow_active_workspace_${userId}` : null;
+}
+
+function readStoredWorkspaceId(userId) {
+  const key = getWorkspaceStorageKey(userId);
+  if (!key) return null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredWorkspaceId(userId, workspaceId) {
+  const key = getWorkspaceStorageKey(userId);
+  if (!key || !workspaceId) return;
+  try {
+    window.localStorage.setItem(key, workspaceId);
+  } catch {
+    // Ignore storage quota/privacy mode errors
+  }
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -14,8 +39,21 @@ export function AuthProvider({ children }) {
     setUser(nextUser);
     setWorkspaces(nextWorkspaces);
     setActiveAuthWorkspaceId((prev) => {
-      if (prev && nextWorkspaces.some((w) => w.id === prev)) return prev;
-      return nextWorkspaces[0]?.id || null;
+      let chosen = null;
+      if (prev && nextWorkspaces.some((w) => w.id === prev)) {
+        chosen = prev;
+      } else {
+        const storedId = readStoredWorkspaceId(nextUser?.id);
+        if (storedId && nextWorkspaces.some((w) => w.id === storedId)) {
+          chosen = storedId;
+        } else {
+          chosen = nextWorkspaces[0]?.id || null;
+        }
+      }
+      if (chosen && nextUser?.id) {
+        writeStoredWorkspaceId(nextUser.id, chosen);
+      }
+      return chosen;
     });
   }, []);
 
@@ -179,6 +217,33 @@ export function AuthProvider({ children }) {
     );
   }, []);
 
+  const switchAuthWorkspace = useCallback(
+    (workspaceId) => {
+      if (!workspaceId || !workspaces.some((w) => w.id === workspaceId)) return;
+      setActiveAuthWorkspaceId(workspaceId);
+      if (user?.id) {
+        writeStoredWorkspaceId(user.id, workspaceId);
+      }
+    },
+    [workspaces, user?.id]
+  );
+
+  const createWorkspace = useCallback(
+    async ({ name, description = '' }) => {
+      const created = await workspaceService.create({ name, description });
+      setWorkspaces((prev) => {
+        if (prev.some((w) => w.id === created.id)) return prev;
+        return [...prev, created];
+      });
+      setActiveAuthWorkspaceId(created.id);
+      if (user?.id) {
+        writeStoredWorkspaceId(user.id, created.id);
+      }
+      return created;
+    },
+    [user?.id]
+  );
+
   const activeAuthWorkspace = useMemo(
     () => workspaces.find((w) => w.id === activeAuthWorkspaceId) || workspaces[0] || null,
     [workspaces, activeAuthWorkspaceId]
@@ -197,7 +262,8 @@ export function AuthProvider({ children }) {
     updateProfile,
     changePassword,
     updateWorkspaceInList,
-    switchAuthWorkspace: setActiveAuthWorkspaceId,
+    createWorkspace,
+    switchAuthWorkspace,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
